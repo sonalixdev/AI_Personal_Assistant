@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RecyclerView ignores layout_gravity on a row's root, so the bubble sits in a full-width FrameLayout. -->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="56dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="0dp"
+    android:paddingBottom="6dp">
+
+    <TextView
+        android:id="@+id/tvMessage"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:background="@drawable/bg_bubble_user"
+        android:lineSpacingMultiplier="1.15"
+        android:maxWidth="480dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp"
+        android:textColor="@color/on_primary"
+        android:textSize="16sp" />
+
+</FrameLayout>

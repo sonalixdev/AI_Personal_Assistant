@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">AI Personal Assistant</string>
+    <string name="status_ready">Ready to help</string>
+    <string name="status_thinking">Thinking…</string>
+    <string name="welcome_title">How can I help you today?</string>
+    <string name="welcome_subtitle">Ask a question, or start with one of these.</string>
+    <string name="suggestion_plan">Help me plan my day</string>
+    <string name="suggestion_email">Help me write a polite email</string>
+    <string name="suggestion_dinner">Give me ideas for dinner tonight</string>
+    <string name="message_hint">Ask me anything…</string>
+    <string name="send_message">Send message</string>
+</resources>
