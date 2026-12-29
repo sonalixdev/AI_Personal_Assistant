@@ -7,8 +7,11 @@ import com.sonali.aipersonalassistant.data.remote.AssistantApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import retrofit2.Response
+import javax.inject.Inject
+import javax.inject.Singleton
 
-class AssistantRepository(
+@Singleton
+class AssistantRepository @Inject constructor(
     private val api: AssistantApi
 ) {
 
@@ -28,7 +31,6 @@ class AssistantRepository(
         }
     }
 
-    // Starts waking the server early, so the first message is answered sooner.
     suspend fun wakeServer() {
         try {
             api.health()
@@ -57,9 +59,6 @@ class AssistantRepository(
         }
     }
 
-    // The host answers 502, 503 or 504 while the server is starting or restarting.
-    // The backend also uses 502 for AI service errors, which are not retried. Only
-    // responses that came from the backend itself have the origin header.
     private suspend fun <T> retryWhileUnavailable(
         request: suspend () -> Response<T>
     ): Response<T> {

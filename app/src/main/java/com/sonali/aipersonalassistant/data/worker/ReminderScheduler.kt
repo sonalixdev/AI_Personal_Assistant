@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.work.Data
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
 
-object ReminderScheduler {
+class ReminderScheduler @Inject constructor(
+    @ApplicationContext private val context: Context
+) {
 
     fun scheduleReminder(
-        context: Context,
         title: String,
         delayMillis: Long
     ) {

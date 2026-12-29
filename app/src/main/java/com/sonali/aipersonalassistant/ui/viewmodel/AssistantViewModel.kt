@@ -3,10 +3,11 @@ package com.sonali.aipersonalassistant.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sonali.aipersonalassistant.data.local.ChatStore
 import com.sonali.aipersonalassistant.data.local.SavedChat
 import com.sonali.aipersonalassistant.data.model.ChatMessage
 import com.sonali.aipersonalassistant.data.repository.AssistantRepository
+import com.sonali.aipersonalassistant.data.repository.ChatHistoryRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
 
 data class ChatUiState(
     val chatId: String,
@@ -22,9 +24,10 @@ data class ChatUiState(
     val isRestoring: Boolean = false
 )
 
-class AssistantViewModel(
+@HiltViewModel
+class AssistantViewModel @Inject constructor(
     private val repository: AssistantRepository,
-    private val chatStore: ChatStore
+    private val historyRepository: ChatHistoryRepository
 ) : ViewModel() {
 
     // Most recently updated first.
@@ -42,7 +45,7 @@ class AssistantViewModel(
         viewModelScope.launch { repository.wakeServer() }
 
         viewModelScope.launch {
-            _history.value = chatStore.loadAll()
+            _history.value = historyRepository.loadAll()
             openChat(_history.value.firstOrNull()?.sessionId ?: newChatId())
         }
     }
@@ -67,7 +70,7 @@ class AssistantViewModel(
         _history.value = _history.value.filter { it.sessionId != chatId }
         if (_uiState.value.chatId == chatId) startNewChat()
 
-        viewModelScope.launch { chatStore.delete(chatId) }
+        viewModelScope.launch { historyRepository.delete(chatId) }
     }
 
     fun sendMessage(message: String) {
@@ -117,7 +120,7 @@ class AssistantViewModel(
 
         if (_uiState.value.chatId == chatId) openChat(chatId)
 
-        chatStore.save(chat)
+        historyRepository.save(chat)
     }
 
     private fun messagesOf(chatId: String): List<ChatMessage> =

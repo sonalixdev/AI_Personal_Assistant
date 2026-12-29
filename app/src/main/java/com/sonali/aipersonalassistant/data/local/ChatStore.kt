@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import android.util.Log
 import com.google.gson.Gson
 import com.sonali.aipersonalassistant.data.model.ChatMessage
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -12,6 +13,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
 
 data class SavedChat(
     val sessionId: String,
@@ -19,11 +22,13 @@ data class SavedChat(
 )
 
 // Keeps each conversation as one file in the app's private storage.
-class ChatStore(context: Context) {
+@Singleton
+class ChatStore @Inject constructor(@ApplicationContext context: Context) {
 
-    private val filesDir = context.applicationContext.filesDir
+    private val filesDir = context.filesDir
     private val chatsDir = File(filesDir, "chats")
     private val gson = Gson()
+    private val lock = Mutex()
 
     // Every saved chat, most recently updated first.
     suspend fun loadAll(): List<SavedChat> = withContext(Dispatchers.IO) {
@@ -92,10 +97,5 @@ class ChatStore(context: Context) {
             file.failWrite(stream)
             throw e
         }
-    }
-
-    private companion object {
-        // Shared by all instances, since they use the same files.
-        val lock = Mutex()
     }
 }

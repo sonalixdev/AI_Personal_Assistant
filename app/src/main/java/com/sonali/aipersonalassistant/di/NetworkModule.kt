@@ -1,21 +1,31 @@
-package com.sonali.aipersonalassistant.data.remote
+package com.sonali.aipersonalassistant.di
 
 import android.util.Log
 import com.sonali.aipersonalassistant.BuildConfig
+import com.sonali.aipersonalassistant.data.remote.AssistantApi
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
 
-object RetrofitClient {
+@Module
+@InstallIn(SingletonComponent::class)
+object NetworkModule {
 
     // Hosted backend on Render. For a local server, use "http://localhost:8000/" with:
     // adb reverse tcp:8000 tcp:8000
     private const val BASE_URL = "https://ai-personal-assistant-iv8u.onrender.com/"
 
     // Filter Logcat by "API_CALL" to see every request and response (debug builds only).
-    private val httpClient: OkHttpClient by lazy {
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(): OkHttpClient {
         // AI replies from /chat can take longer than OkHttp's default 10 seconds.
         val builder = OkHttpClient.Builder()
             .readTimeout(90, TimeUnit.SECONDS)
@@ -26,15 +36,20 @@ object RetrofitClient {
             builder.addInterceptor(logging)
         }
 
-        builder.build()
+        return builder.build()
     }
 
-    val api: AssistantApi by lazy {
+    @Provides
+    @Singleton
+    fun provideRetrofit(client: OkHttpClient): Retrofit =
         Retrofit.Builder()
             .baseUrl(BASE_URL)
-            .client(httpClient)
+            .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-            .create(AssistantApi::class.java)
-    }
+
+    @Provides
+    @Singleton
+    fun provideAssistantApi(retrofit: Retrofit): AssistantApi =
+        retrofit.create(AssistantApi::class.java)
 }

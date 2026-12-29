@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
@@ -27,31 +28,30 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.sonali.aipersonalassistant.data.local.ChatStore
-import com.sonali.aipersonalassistant.data.remote.RetrofitClient
-import com.sonali.aipersonalassistant.data.repository.AssistantRepository
-import com.sonali.aipersonalassistant.data.worker.ReminderScheduler
 import com.sonali.aipersonalassistant.ui.adapter.ChatAdapter
 import com.sonali.aipersonalassistant.ui.adapter.HistoryAdapter
 import com.sonali.aipersonalassistant.ui.adapter.HistoryItem
 import com.sonali.aipersonalassistant.ui.viewmodel.AssistantViewModel
-import com.sonali.aipersonalassistant.ui.viewmodel.AssistantViewModelFactory
+import com.sonali.aipersonalassistant.ui.viewmodel.ReminderResult
+import com.sonali.aipersonalassistant.ui.viewmodel.ReminderViewModel
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
+@AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var viewModel: AssistantViewModel
+    private val viewModel: AssistantViewModel by viewModels()
+    private val reminderViewModel: ReminderViewModel by viewModels()
 
     private lateinit var etMessage: EditText
     private lateinit var btnSend: Button
@@ -86,7 +86,6 @@ class MainActivity : AppCompatActivity() {
         initializeViews()
         initializeHistoryDrawer()
         initializeDateTimePickers()
-        initializeViewModel()
         observeViewModel()
 
         btnSend.setOnClickListener {
@@ -135,51 +134,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun scheduleSelectedReminder(title: String) {
 
-        if (title.isBlank() || selectedDate.isBlank() || selectedTime.isBlank()) {
-            Toast.makeText(
-                this,
-                "Please enter a title, date and time",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
+        val message = when (
+            reminderViewModel.schedule(title, selectedDate, selectedTime)
+        ) {
+            ReminderResult.SCHEDULED -> "Reminder scheduled successfully!"
+            ReminderResult.MISSING_DETAILS -> "Please enter a title, date and time"
+            ReminderResult.NOT_IN_FUTURE -> "Please select a future date and time"
         }
 
-        val reminderCalendar = Calendar.getInstance()
-
-        val dateFormat = SimpleDateFormat(
-            "dd MMM yyyy hh:mm a",
-            Locale.getDefault()
-        )
-
-        val reminderDateTime = dateFormat.parse(
-            "$selectedDate $selectedTime"
-        ) ?: return
-
-        reminderCalendar.time = reminderDateTime
-
-        val delay = reminderCalendar.timeInMillis -
-                System.currentTimeMillis()
-
-        if (delay <= 0) {
-            Toast.makeText(
-                this,
-                "Please select a future date and time",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
-
-        ReminderScheduler.scheduleReminder(
-            this,
-            title,
-            delay
-        )
-
-        Toast.makeText(
-            this,
-            "Reminder scheduled successfully!",
-            Toast.LENGTH_LONG
-        ).show()
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     // Keeps content clear of the system bars and the on-screen keyboard.
@@ -349,21 +312,6 @@ class MainActivity : AppCompatActivity() {
 
             timePicker.show()
         }
-    }
-
-    private fun initializeViewModel() {
-
-        val repository = AssistantRepository(RetrofitClient.api)
-
-        val factory = AssistantViewModelFactory(
-            repository,
-            ChatStore(this)
-        )
-
-        viewModel = ViewModelProvider(
-            this,
-            factory
-        )[AssistantViewModel::class.java]
     }
 
     private fun sendMessage() {
