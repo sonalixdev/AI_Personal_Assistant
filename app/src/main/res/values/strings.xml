@@ -9,4 +9,13 @@
     <string name="suggestion_dinner">Give me ideas for dinner tonight</string>
     <string name="message_hint">Ask me anything…</string>
     <string name="send_message">Send message</string>
+    <string name="new_chat">New chat</string>
+    <string name="chat_history">Chat history</string>
+    <string name="no_saved_chats">No saved chats yet</string>
+    <string name="delete_chat">Delete chat</string>
+    <string name="delete_chat_question">Delete this chat?</string>
+    <string name="delete_chat_message">“%1$s” will be permanently deleted from this phone.</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="message_copied">Message copied</string>
 </resources>

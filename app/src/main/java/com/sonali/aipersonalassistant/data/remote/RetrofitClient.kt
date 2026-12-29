@@ -10,16 +10,15 @@ import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
 
-    // Local development server in /backend, reached over USB with:
+    // Hosted backend on Render. For a local server, use "http://localhost:8000/" with:
     // adb reverse tcp:8000 tcp:8000
-    // Replace with a hosted HTTPS URL before release.
-    private const val BASE_URL = "http://localhost:8000/"
+    private const val BASE_URL = "https://ai-personal-assistant-iv8u.onrender.com/"
 
     // Filter Logcat by "API_CALL" to see every request and response (debug builds only).
     private val httpClient: OkHttpClient by lazy {
         // AI replies from /chat can take longer than OkHttp's default 10 seconds.
         val builder = OkHttpClient.Builder()
-            .readTimeout(60, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
 
         if (BuildConfig.DEBUG) {
             val logging = HttpLoggingInterceptor { line -> Log.d("API_CALL", line) }

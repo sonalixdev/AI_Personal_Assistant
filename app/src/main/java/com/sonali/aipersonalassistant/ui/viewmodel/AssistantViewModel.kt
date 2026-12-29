@@ -3,67 +3,125 @@ package com.sonali.aipersonalassistant.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sonali.aipersonalassistant.data.local.ChatStore
+import com.sonali.aipersonalassistant.data.local.SavedChat
 import com.sonali.aipersonalassistant.data.model.ChatMessage
 import com.sonali.aipersonalassistant.data.repository.AssistantRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+data class ChatUiState(
+    val chatId: String,
+    val messages: List<ChatMessage> = emptyList(),
+    val isReplying: Boolean = false,
+    val isRestoring: Boolean = false
+)
+
 class AssistantViewModel(
-    private val repository: AssistantRepository
+    private val repository: AssistantRepository,
+    private val chatStore: ChatStore
 ) : ViewModel() {
 
-    // Identifies this conversation to the backend. Lives as long as the on-screen messages.
-    private val sessionId = UUID.randomUUID().toString()
+    // Most recently updated first.
+    private val _history = MutableStateFlow<List<SavedChat>>(emptyList())
+    val history: StateFlow<List<SavedChat>> = _history
 
-    private val _messages =
-        MutableStateFlow<List<ChatMessage>>(emptyList())
+    private val _uiState =
+        MutableStateFlow(ChatUiState(chatId = newChatId(), isRestoring = true))
+    val uiState: StateFlow<ChatUiState> = _uiState
 
-    val messages: StateFlow<List<ChatMessage>> = _messages
+    // Requests waiting for a reply, by chat ID.
+    private val pendingReplies = mutableMapOf<String, Job>()
 
-    private val _loading = MutableStateFlow(false)
-    val loading: StateFlow<Boolean> = _loading
+    init {
+        viewModelScope.launch { repository.wakeServer() }
+
+        viewModelScope.launch {
+            _history.value = chatStore.loadAll()
+            openChat(_history.value.firstOrNull()?.sessionId ?: newChatId())
+        }
+    }
+
+    fun startNewChat() {
+        if (!_uiState.value.isRestoring) openChat(newChatId())
+    }
+
+    fun openChat(chatId: String) {
+        _uiState.value = ChatUiState(
+            chatId = chatId,
+            messages = messagesOf(chatId),
+            isReplying = chatId in pendingReplies
+        )
+    }
+
+    fun deleteChat(chatId: String) {
+
+        // Otherwise a late reply would bring the chat back.
+        pendingReplies.remove(chatId)?.cancel()
+
+        _history.value = _history.value.filter { it.sessionId != chatId }
+        if (_uiState.value.chatId == chatId) startNewChat()
+
+        viewModelScope.launch { chatStore.delete(chatId) }
+    }
 
     fun sendMessage(message: String) {
 
-        if (message.isBlank() || _loading.value) return
+        val state = _uiState.value
+        if (message.isBlank() || state.isReplying || state.isRestoring) return
 
-        addMessage(ChatMessage(message, true))
+        // The reply belongs to this chat, even if another one is open when it arrives.
+        val chatId = state.chatId
 
-        viewModelScope.launch {
-
-            _loading.value = true
-
+        val request = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
-                val reply = repository.chat(message, sessionId)
+                addMessage(chatId, ChatMessage(message, true))
 
-                addMessage(
-                    ChatMessage(
-                        reply,
-                        false
-                    )
-                )
+                val reply = repository.chat(message, chatId)
+
+                pendingReplies -= chatId
+                addMessage(chatId, ChatMessage(reply, false))
+
+            } catch (e: CancellationException) {
+                throw e
 
             } catch (e: Exception) {
 
                 // The chat shows a friendly message, so log the real cause for debugging.
                 Log.e("AssistantViewModel", "Chat request failed", e)
 
+                pendingReplies -= chatId
                 addMessage(
+                    chatId,
                     ChatMessage(
                         "Sorry, something went wrong. Please try again.",
                         false
                     )
                 )
-
-            } finally {
-                _loading.value = false
             }
         }
+
+        pendingReplies[chatId] = request
+        request.start()
     }
 
-    private fun addMessage(message: ChatMessage) {
-        _messages.value = _messages.value + message
+    private suspend fun addMessage(chatId: String, message: ChatMessage) {
+
+        val chat = SavedChat(chatId, messagesOf(chatId) + message)
+        _history.value = listOf(chat) + _history.value.filter { it.sessionId != chatId }
+
+        if (_uiState.value.chatId == chatId) openChat(chatId)
+
+        chatStore.save(chat)
     }
+
+    private fun messagesOf(chatId: String): List<ChatMessage> =
+        _history.value.find { it.sessionId == chatId }?.messages.orEmpty()
+
+    private fun newChatId() = UUID.randomUUID().toString()
 }

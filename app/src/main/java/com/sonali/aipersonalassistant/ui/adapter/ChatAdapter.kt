@@ -2,6 +2,8 @@ package com.sonali.aipersonalassistant.ui.adapter
 
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.content.Context
+import android.text.Spanned
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -10,13 +12,26 @@ import androidx.core.view.children
 import androidx.recyclerview.widget.RecyclerView
 import com.sonali.aipersonalassistant.R
 import com.sonali.aipersonalassistant.data.model.ChatMessage
+import io.noties.markwon.Markwon
+import io.noties.markwon.SoftBreakAddsNewLinePlugin
 
 class ChatAdapter(
-    private val messages: MutableList<ChatMessage>
+    context: Context,
+    private val messages: MutableList<ChatMessage>,
+    private val onLongClick: (text: String) -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     // When true, an extra "typing" row is shown after the last message.
     private var isTyping = false
+
+    private var chatId: String? = null
+
+    private val markwon = Markwon.builder(context)
+        .usePlugin(SoftBreakAddsNewLinePlugin.create())
+        .build()
+
+    // Kept so that scrolling does not format the same reply again.
+    private val formattedReplies = mutableMapOf<String, Spanned>()
 
     class ChatViewHolder(itemView: View) :
         RecyclerView.ViewHolder(itemView) {
@@ -76,9 +91,24 @@ class ChatAdapter(
         position: Int
     ) {
         if (holder is ChatViewHolder) {
-            holder.tvMessage.text = messages[position].message
+            val message = messages[position]
+
+            if (message.isUser) {
+                holder.tvMessage.text = message.message
+            } else {
+                markwon.setParsedMarkdown(holder.tvMessage, format(message.message))
+            }
+
+            // Copies what is shown, without the formatting symbols.
+            holder.tvMessage.setOnLongClickListener {
+                onLongClick(holder.tvMessage.text.toString())
+                true
+            }
         }
     }
+
+    private fun format(reply: String): Spanned =
+        formattedReplies.getOrPut(reply) { markwon.toMarkdown(tablesToLists(reply)) }
 
     override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
         (holder as? TypingViewHolder)?.start()
@@ -90,8 +120,25 @@ class ChatAdapter(
 
     override fun getItemCount(): Int = messages.size + if (isTyping) 1 else 0
 
-    // The conversation only ever grows, so just the new tail is inserted.
-    fun updateMessages(newMessages: List<ChatMessage>) {
+    fun show(newChatId: String, newMessages: List<ChatMessage>, typing: Boolean) {
+
+        if (newChatId != chatId) {
+            // A different chat is swapped in at once, without animating each message.
+            chatId = newChatId
+            formattedReplies.clear()
+            messages.clear()
+            messages.addAll(newMessages)
+            isTyping = typing
+            notifyDataSetChanged()
+            return
+        }
+
+        if (!typing) setTyping(false)
+        addNewMessages(newMessages)
+        if (typing) setTyping(true)
+    }
+
+    private fun addNewMessages(newMessages: List<ChatMessage>) {
         val oldSize = messages.size
         if (newMessages.size <= oldSize) return
 
@@ -99,7 +146,7 @@ class ChatAdapter(
         notifyItemRangeInserted(oldSize, newMessages.size - oldSize)
     }
 
-    fun setTyping(typing: Boolean) {
+    private fun setTyping(typing: Boolean) {
         if (typing == isTyping) return
 
         isTyping = typing

@@ -62,6 +62,9 @@ dependencies {
 // RecyclerView
     implementation("androidx.recyclerview:recyclerview:1.3.2")
 
+// Markdown formatting in AI replies
+    implementation("io.noties.markwon:core:4.6.2")
+
 // WorkManager
     implementation("androidx.work:work-runtime-ktx:2.10.5")
 }
