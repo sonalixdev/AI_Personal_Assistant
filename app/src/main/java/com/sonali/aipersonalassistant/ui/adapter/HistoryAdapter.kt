@@ -1,13 +1,11 @@
 package com.sonali.aipersonalassistant.ui.adapter
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.sonali.aipersonalassistant.R
+import com.sonali.aipersonalassistant.databinding.ItemHistoryBinding
 
 data class HistoryItem(
     val chatId: String,
@@ -20,25 +18,22 @@ class HistoryAdapter(
     private val onDelete: (chat: HistoryItem) -> Unit
 ) : ListAdapter<HistoryItem, HistoryAdapter.HistoryViewHolder>(DiffCallback) {
 
-    class HistoryViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        val tvTitle: TextView = itemView.findViewById(R.id.tvChatTitle)
-        val btnDelete: View = itemView.findViewById(R.id.btnDeleteChat)
-    }
+    class HistoryViewHolder(val binding: ItemHistoryBinding) :
+        RecyclerView.ViewHolder(binding.root)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): HistoryViewHolder {
 
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_history, parent, false)
+        val inflater = LayoutInflater.from(parent.context)
 
-        return HistoryViewHolder(view)
+        return HistoryViewHolder(ItemHistoryBinding.inflate(inflater, parent, false))
     }
 
     override fun onBindViewHolder(holder: HistoryViewHolder, position: Int) {
         val item = getItem(position)
-        holder.tvTitle.text = item.title
+        holder.binding.tvChatTitle.text = item.title
         holder.itemView.isSelected = item.isOpen
         holder.itemView.setOnClickListener { onClick(item.chatId) }
-        holder.btnDelete.setOnClickListener { onDelete(item) }
+        holder.binding.btnDeleteChat.setOnClickListener { onDelete(item) }
     }
 
     private object DiffCallback : DiffUtil.ItemCallback<HistoryItem>() {

@@ -10,8 +10,10 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.children
 import androidx.recyclerview.widget.RecyclerView
-import com.sonali.aipersonalassistant.R
 import com.sonali.aipersonalassistant.data.model.ChatMessage
+import com.sonali.aipersonalassistant.databinding.ItemAiMessageBinding
+import com.sonali.aipersonalassistant.databinding.ItemTypingBinding
+import com.sonali.aipersonalassistant.databinding.ItemUserMessageBinding
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
 
@@ -33,18 +35,21 @@ class ChatAdapter(
     // Kept so that scrolling does not format the same reply again.
     private val formattedReplies = mutableMapOf<String, Spanned>()
 
-    class ChatViewHolder(itemView: View) :
-        RecyclerView.ViewHolder(itemView) {
+    class ChatViewHolder private constructor(
+        itemView: View,
+        val tvMessage: TextView
+    ) : RecyclerView.ViewHolder(itemView) {
 
-        val tvMessage: TextView =
-            itemView.findViewById(R.id.tvMessage)
+        constructor(binding: ItemUserMessageBinding) : this(binding.root, binding.tvMessage)
+
+        constructor(binding: ItemAiMessageBinding) : this(binding.root, binding.tvMessage)
     }
 
-    class TypingViewHolder(itemView: View) :
-        RecyclerView.ViewHolder(itemView) {
+    class TypingViewHolder(binding: ItemTypingBinding) :
+        RecyclerView.ViewHolder(binding.root) {
 
         private val animators =
-            itemView.findViewById<ViewGroup>(R.id.typingDots)
+            binding.typingDots
                 .children
                 .mapIndexed { index, dot ->
                     ObjectAnimator.ofFloat(dot, View.ALPHA, 0.25f, 1f).apply {
@@ -74,16 +79,13 @@ class ChatAdapter(
         viewType: Int
     ): RecyclerView.ViewHolder {
 
-        val layout = when (viewType) {
-            TYPE_USER -> R.layout.item_user_message
-            TYPE_TYPING -> R.layout.item_typing
-            else -> R.layout.item_ai_message
+        val inflater = LayoutInflater.from(parent.context)
+
+        return when (viewType) {
+            TYPE_USER -> ChatViewHolder(ItemUserMessageBinding.inflate(inflater, parent, false))
+            TYPE_TYPING -> TypingViewHolder(ItemTypingBinding.inflate(inflater, parent, false))
+            else -> ChatViewHolder(ItemAiMessageBinding.inflate(inflater, parent, false))
         }
-
-        val view = LayoutInflater.from(parent.context)
-            .inflate(layout, parent, false)
-
-        return if (viewType == TYPE_TYPING) TypingViewHolder(view) else ChatViewHolder(view)
     }
 
     override fun onBindViewHolder(

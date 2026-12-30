@@ -9,9 +9,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.widget.Button
-import android.widget.EditText
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -32,8 +29,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.sonali.aipersonalassistant.databinding.ActivityMainBinding
 import com.sonali.aipersonalassistant.ui.adapter.ChatAdapter
 import com.sonali.aipersonalassistant.ui.adapter.HistoryAdapter
 import com.sonali.aipersonalassistant.ui.adapter.HistoryItem
@@ -52,16 +49,8 @@ class MainActivity : AppCompatActivity() {
 
     private val viewModel: AssistantViewModel by viewModels()
     private val reminderViewModel: ReminderViewModel by viewModels()
-
-    private lateinit var etMessage: EditText
-    private lateinit var btnSend: Button
-    private lateinit var btnNewChat: Button
-    private lateinit var btnHistory: Button
-    private lateinit var tvAssistantStatus: TextView
-    private lateinit var rvChat: RecyclerView
-    private lateinit var welcomeView: View
+    private lateinit var binding: ActivityMainBinding
     private lateinit var chatAdapter: ChatAdapter
-    private lateinit var drawerLayout: DrawerLayout
     private lateinit var historyAdapter: HistoryAdapter
     private val calendar = Calendar.getInstance()
     private var selectedDate = ""
@@ -80,38 +69,38 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContentView(R.layout.activity_main)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
         applyWindowInsets()
-        initializeViews()
+        initializeChatList()
         initializeHistoryDrawer()
         initializeDateTimePickers()
         observeViewModel()
 
-        btnSend.setOnClickListener {
+        binding.btnSend.setOnClickListener {
             sendMessage()
         }
 
-        btnNewChat.setOnClickListener { viewModel.startNewChat() }
-        btnHistory.setOnClickListener { drawerLayout.openDrawer(GravityCompat.START) }
+        binding.btnNewChat.setOnClickListener { viewModel.startNewChat() }
+        binding.btnHistory.setOnClickListener {
+            binding.drawerLayout.openDrawer(GravityCompat.START)
+        }
 
-        etMessage.doAfterTextChanged { updateSendButton() }
+        binding.etMessage.doAfterTextChanged { updateSendButton() }
 
         listOf(
-            R.id.btnSuggestionPlan,
-            R.id.btnSuggestionEmail,
-            R.id.btnSuggestionDinner
-        ).forEach { id ->
-            val suggestion = findViewById<Button>(id)
+            binding.btnSuggestionPlan,
+            binding.btnSuggestionEmail,
+            binding.btnSuggestionDinner
+        ).forEach { suggestion ->
             suggestion.setOnClickListener {
                 viewModel.sendMessage(suggestion.text.toString())
             }
         }
 
-        val etReminderTitle = findViewById<EditText>(R.id.etReminderTitle)
-
-        findViewById<Button>(R.id.btnSetReminder).setOnClickListener {
-            scheduleSelectedReminder(etReminderTitle.text.toString().trim())
+        binding.btnSetReminder.setOnClickListener {
+            scheduleSelectedReminder(binding.etReminderTitle.text.toString().trim())
         }
 
         requestNotificationPermissionIfNeeded()
@@ -148,7 +137,7 @@ class MainActivity : AppCompatActivity() {
     // Keeps content clear of the system bars and the on-screen keyboard.
     private fun applyWindowInsets() {
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.main) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
             )
@@ -156,7 +145,7 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.historyDrawer)) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.historyDrawer) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, 0, bars.bottom)
             insets
@@ -165,7 +154,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun initializeHistoryDrawer() {
 
-        drawerLayout = findViewById(R.id.drawerLayout)
+        val drawerLayout = binding.drawerLayout
 
         historyAdapter = HistoryAdapter(
             onClick = { chatId ->
@@ -178,7 +167,7 @@ class MainActivity : AppCompatActivity() {
             onDelete = ::confirmDelete
         )
 
-        findViewById<RecyclerView>(R.id.rvHistory).apply {
+        binding.rvHistory.apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = historyAdapter
             (itemAnimator as? DefaultItemAnimator)?.supportsChangeAnimations = false
@@ -232,40 +221,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun hideKeyboard() {
-        etMessage.clearFocus()
-        WindowCompat.getInsetsController(window, etMessage)
+        binding.etMessage.clearFocus()
+        WindowCompat.getInsetsController(window, binding.etMessage)
             .hide(WindowInsetsCompat.Type.ime())
     }
 
-    private fun initializeViews() {
-
-        etMessage = findViewById(R.id.etMessage)
-        btnSend = findViewById(R.id.btnSend)
-        btnNewChat = findViewById(R.id.btnNewChat)
-        btnHistory = findViewById(R.id.btnHistory)
-        tvAssistantStatus = findViewById(R.id.tvAssistantStatus)
-        rvChat = findViewById(R.id.rvChat)
-        welcomeView = findViewById(R.id.welcomeView)
+    private fun initializeChatList() {
 
         chatAdapter = ChatAdapter(this, mutableListOf(), ::copyMessage)
 
         // Anchors to the newest message, including when the keyboard opens.
-        rvChat.layoutManager = LinearLayoutManager(this).apply {
+        binding.rvChat.layoutManager = LinearLayoutManager(this).apply {
             stackFromEnd = true
         }
 
-        rvChat.adapter = chatAdapter
+        binding.rvChat.adapter = chatAdapter
     }
 
     private fun initializeDateTimePickers() {
 
-        val btnSelectDate = findViewById<Button>(R.id.btnSelectDate)
-        val btnSelectTime = findViewById<Button>(R.id.btnSelectTime)
-
-        val tvSelectedDate = findViewById<TextView>(R.id.tvSelectedDate)
-        val tvSelectedTime = findViewById<TextView>(R.id.tvSelectedTime)
-
-        btnSelectDate.setOnClickListener {
+        binding.btnSelectDate.setOnClickListener {
 
             val datePicker = DatePickerDialog(
                 this,
@@ -278,7 +253,7 @@ class MainActivity : AppCompatActivity() {
                         Locale.getDefault()
                     ).format(calendar.time)
 
-                    tvSelectedDate.text = selectedDate
+                    binding.tvSelectedDate.text = selectedDate
                 },
                 calendar.get(Calendar.YEAR),
                 calendar.get(Calendar.MONTH),
@@ -289,7 +264,7 @@ class MainActivity : AppCompatActivity() {
             datePicker.show()
         }
 
-        btnSelectTime.setOnClickListener {
+        binding.btnSelectTime.setOnClickListener {
 
             val timePicker = TimePickerDialog(
                 this,
@@ -303,7 +278,7 @@ class MainActivity : AppCompatActivity() {
                         Locale.getDefault()
                     ).format(calendar.time)
 
-                    tvSelectedTime.text = selectedTime
+                    binding.tvSelectedTime.text = selectedTime
                 },
                 calendar.get(Calendar.HOUR_OF_DAY),
                 calendar.get(Calendar.MINUTE),
@@ -316,7 +291,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun sendMessage() {
 
-        val message = etMessage.text.toString().trim()
+        val message = binding.etMessage.text.toString().trim()
 
         if (message.isEmpty()) {
             Toast.makeText(
@@ -329,18 +304,18 @@ class MainActivity : AppCompatActivity() {
 
         viewModel.sendMessage(message)
 
-        etMessage.text.clear()
+        binding.etMessage.text.clear()
     }
 
     private fun updateSendButton() {
         val state = viewModel.uiState.value
-        btnSend.isEnabled =
-            !state.isReplying && !state.isRestoring && etMessage.text.isNotBlank()
+        binding.btnSend.isEnabled =
+            !state.isReplying && !state.isRestoring && binding.etMessage.text.isNotBlank()
     }
 
     private fun scrollToLatest() {
         val lastIndex = chatAdapter.itemCount - 1
-        if (lastIndex >= 0) rvChat.scrollToPosition(lastIndex)
+        if (lastIndex >= 0) binding.rvChat.scrollToPosition(lastIndex)
     }
 
     private fun observeViewModel() {
@@ -362,7 +337,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     }.collect { items ->
                         historyAdapter.submitList(items)
-                        findViewById<View>(R.id.tvNoChats).isVisible = items.isEmpty()
+                        binding.tvNoChats.isVisible = items.isEmpty()
                     }
                 }
 
@@ -372,16 +347,16 @@ class MainActivity : AppCompatActivity() {
                         val isLoading = state.isReplying
 
                         // Hidden while restoring, so it does not flash before a saved chat.
-                        welcomeView.isVisible =
+                        binding.welcomeView.isVisible =
                             state.messages.isEmpty() && !state.isRestoring
                         chatAdapter.show(state.chatId, state.messages, isLoading)
                         scrollToLatest()
                         updateSendButton()
 
-                        tvAssistantStatus.setText(
+                        binding.tvAssistantStatus.setText(
                             if (isLoading) R.string.status_thinking else R.string.status_ready
                         )
-                        tvAssistantStatus.setTextColor(
+                        binding.tvAssistantStatus.setTextColor(
                             ContextCompat.getColor(
                                 this@MainActivity,
                                 if (isLoading) R.color.primary else R.color.status_ready
